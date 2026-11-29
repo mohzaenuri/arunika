@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arunika — AI Trading Agent for HSK Chain</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Arunika</h1>
+  <p class="sub">Autonomous AI trading agent · HSK Chain · HSKSwap (Uniswap V3)</p>
+  <div id="status" class="status">connecting…</div>
+</header>
+<main>
+  <section class="cards">
+    <div class="card"><span>NAV</span><strong id="nav">—</strong></div>
+    <div class="card"><span>Realised P&amp;L</span><strong id="pnl">—</strong></div>
+    <div class="card"><span>Daily loss</span><strong id="dailyloss">—</strong></div>
+    <div class="card"><span>Open positions</span><strong id="nopen">—</strong></div>
+  </section>
+
+  <section>
+    <h2>Positions</h2>
+    <table id="positions">
+      <thead><tr><th>#</th><th>Asset</th><th>Entry</th><th>Mark</th><th>Target</th><th>Stop</th><th>Notional</th><th>Unrealised</th><th>Expires</th></tr></thead>
+      <tbody><tr><td colspan="9">loading…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Pool scores</h2>
+    <table id="scores">
+      <thead><tr><th>Pool</th><th>Score</th><th>Spot</th><th>TWAP</th><th>Fair value</th><th>Premium</th><th>Decision</th></tr></thead>
+      <tbody><tr><td colspan="7">loading…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="chatrow">
+    <div class="chat">
+      <h2>Talk to Arunika</h2>
+      <div id="chatlog" class="chatlog"></div>
+      <form id="chatform">
+        <input id="chatinput" type="text" autocomplete="off"
+               placeholder="e.g. show P&L · set risk low · set size $10 · close position #0 · pause">
+        <button type="submit">Send</button>
+      </form>
+      <p class="hint">Owner-only actions (pause, loosening the mandate) are prepared for the
+      owner key — the agent never loosens its own rules.</p>
+    </div>
+    <div class="journal">
+      <h2>Decision journal</h2>
+      <ol id="journal"><li>loading…</li></ol>
+    </div>
+  </section>
+</main>
+<footer>
+  <span id="meta">—</span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{"description":"Autonomous AI trading agent for HSK Chain (HSKSwap / Uniswap V3) — HSK Chain Horizon Hackathon, Track 1","devDependencies":{"solc":"^0.8.30"},"license":"MIT","name":"arunika","private":true,"scripts":{"compile":"node scripts/compile.js"},"version":"0.1.0"}

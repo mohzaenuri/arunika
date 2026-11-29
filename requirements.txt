@@ -1,0 +1,5 @@
+# Arunika agent — Python dependencies
+# Core: web3 for ABI encoding + signing, requests for RPC + CEX prices.
+# Everything else is stdlib (http.server for the UI, json, sqlite3 if needed).
+web3==7.13.0
+requests==2.31.0
