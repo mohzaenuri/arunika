@@ -68,7 +68,8 @@ def main():
         raise SystemExit("OWNER_PRIVATE_KEY missing in agent/.env (testnet deployer key)")
     owner = Account.from_key(owner_key)
     net = C.NETWORKS[args.network]
-    w3 = Web3(Web3.HTTPProvider(net["rpc"], request_kwargs={"headers": {"User-Agent":
+    w3 = Web3(Web3.HTTPProvider(net["rpc"], request_kwargs={"headers": {"Content-Type": "application/json",
+        "User-Agent":
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}}))
     assert w3.eth.chain_id == net["chain_id"]
 
@@ -89,7 +90,7 @@ def main():
 
     def deploy(artifact, *a):
         c = w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
-        return send(c.constructor(*a).transact).contractAddress
+        return send(c.constructor(*a)).contractAddress
 
     print("deploying test tokens...")
     tt = load_artifact("TestToken")
@@ -123,7 +124,7 @@ def main():
     amt_usdt = 100_000 * 10 ** 6
     amt_weth = 60 * 10 ** 18
     for token, amt in ((usdt, amt_usdt), (weth, amt_weth)):
-        send(w3.eth.contract(address=token, abi=erc20_abi).functions.approve(seeder, amt).transact)
+        send(w3.eth.contract(address=token, abi=erc20_abi).functions.approve(seeder, amt))
 
     liquidity = args.liquidity
     pool = None
@@ -134,7 +135,7 @@ def main():
                                          liquidity, amt_usdt, amt_weth)
             # Preflight: a static call surfaces a revert reason before spending gas.
             fn.call({"from": owner.address})
-            receipt = send(fn.transact)
+            receipt = send(fn)
             pool = seeder_c.events.Seeded().process_receipt(receipt)[0]["args"]["pool"]
             print(f"  pool: {pool} (tx {receipt.transactionHash.hex()})")
             break

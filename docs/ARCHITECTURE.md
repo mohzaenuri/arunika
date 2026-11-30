@@ -57,8 +57,9 @@ target, stop, expiry, notional, confidence (bps), status. Opening checks, all on
   no open position on the same pool / stop inside `maxStopBps` / reward/risk ≥ minimum /
   expiry ≤ horizon / |spot − TWAP| ≤ `maxSpotDevBps` / **expectancy**:
   `p·(reward − fee) > (1−p)·(risk + fee)`.
-- The swap executes in the same transaction (exactInputSingle via SwapRouter02). If any
-  check or the swap fails, nothing happens.
+- The swap executes in the same transaction (direct `IUniswapV3Pool.swap` call from
+  the vault, which implements `uniswapV3SwapCallback` and pays tokenIn from its own
+  balance). If any check or the swap fails, nothing happens.
 
 **Settlement (permissionless, like Avow).** Anyone may call `closePosition(id)` when:
 

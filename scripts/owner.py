@@ -59,7 +59,8 @@ def main():
     if not vault_addr:
         raise SystemExit("VAULT_ADDRESS missing in agent/.env")
     net = C.NETWORKS[args.network]
-    w3 = Web3(Web3.HTTPProvider(net["rpc"], request_kwargs={"headers": {"User-Agent":
+    w3 = Web3(Web3.HTTPProvider(net["rpc"], request_kwargs={"headers": {"Content-Type": "application/json",
+        "User-Agent":
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}}))
     abi_path = os.path.join(ROOT, "agent", "vault_abi.json")
     abi = json.load(open(abi_path)) if os.path.exists(abi_path) else json.load(
@@ -78,20 +79,20 @@ def main():
         return r
 
     if args.action == "pause":
-        send(v.functions.pause().transact)
+        send(v.functions.pause())
     elif args.action == "unpause":
-        send(v.functions.unpause().transact)
+        send(v.functions.unpause())
     elif args.action == "unfreeze":
-        send(v.functions.unfreeze().transact)
+        send(v.functions.unfreeze())
     elif args.action == "withdraw":
-        send(v.functions.withdraw(int(args.amount * 1e6)).transact)
+        send(v.functions.withdraw(int(args.amount * 1e6)))
     elif args.action == "set-agent":
-        send(v.functions.setAgent(args.agent).transact)
+        send(v.functions.setAgent(args.agent))
     elif args.action == "register":
         tp = json.load(open(os.path.join(ROOT, "agent", C.TESTNET_POOL_FILE)))
         base = tp["tokens"][tp["base"]]
         send(v.functions.registerPool(tp["pool"], base, tp["fee"],
-             C.TOKENS[tp["base"]]["decimals"], C.TOKENS[tp["quote"]]["decimals"]).transact)
+             C.TOKENS[tp["base"]]["decimals"], C.TOKENS[tp["quote"]]["decimals"]))
     elif args.action == "amend":
         m = list(v.functions.mandate().call())
         keys = ["maxNotional", "maxDailyLoss", "maxDrawdownBps", "maxStopBps",
@@ -105,7 +106,7 @@ def main():
             if val is not None:
                 m[i] = val
         print("new mandate:", dict(zip(keys, m)))
-        send(v.functions.amendMandate(tuple(m)).transact)
+        send(v.functions.amendMandate(tuple(m)))
 
 
 if __name__ == "__main__":

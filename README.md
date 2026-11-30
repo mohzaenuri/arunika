@@ -25,7 +25,7 @@ CEX fair value (Gate.io / CoinGecko) + Chainlink seatbelt (off-chain read)
 ┌──────────────┐   propose    ┌──────────────────────┐
 │ Agent (py)   │ ───────────► │ ArunikaVault (sol)   │
 │ signals+guards│  (agent key)│ mandate enforcement  │
-└──────────────┘             │ swaps via SwapRouter02│
+└──────────────┘             │ swaps directly into the pool │
         ▲                    └──────────────────────┘
         │ keeper: permissionless settle (target / stop / expiry)
 ┌──────────────┐
@@ -46,7 +46,7 @@ Research brief (verified chain facts): [`../hsk-track1-build-brief-20261127.md`]
 | Explorer | https://hsk.blockscout.com | https://testnet-explorer.hskchain.net |
 | Faucet | — | https://faucet.hskchain.net/faucet |
 | HSKSwap factory | `0x972cA9D1662F5e029cD18327D29026532E84c742` | `0x2dC2c21D1049F786C535bF9d45F999dB5474f3A0` |
-| HSKSwap router | `0x2c16f75b95Cf1390c328aB70e2CEE7f4b80bD8F3` | `0xa6914E66690c6794244B5f66a09eAEbf66254237` |
+| HSKSwap router | `0x2c16f75b95Cf1390c328aB70e2CEE7f4b80bD8F3` | `0xa6914E66690c6794244B5f66a09eAEbf66254237` (testnet build is modified/broken — see below; the vault does **not** use it) |
 
 Mainnet pools (fee 3000): USDT/WETH `0xb92b79ed…304C16`, USDT/WBTC `0xd9ea2ce4…61449a`,
 USDT/WHSK `0x4ff51576…8905dc`. Testnet demo uses a pool the deploy script creates and seeds

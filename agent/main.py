@@ -90,10 +90,14 @@ class Agent:
         from eth_account import Account
         net = C.NETWORKS[self.network]
         # The public HSK RPC rejects default Python user-agents (HTTP 403) —
-        # send a browser UA on every request.
+        # send a browser UA on every request. NOTE (29 Nov 2026): web3.py
+        # REPLACES its default headers when custom headers are given, so
+        # Content-Type: application/json must be set explicitly too — without
+        # it the RPC answers HTTP 415.
         self.w3 = Web3(Web3.HTTPProvider(
             net["rpc"],
-            request_kwargs={"headers": {"User-Agent":
+            request_kwargs={"headers": {"Content-Type": "application/json",
+                "User-Agent":
                 "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
                 "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"}}))
         key = self.env.get("AGENT_PRIVATE_KEY", "")
@@ -207,10 +211,16 @@ class Agent:
                         self.log(f"{meta['base']}: pass ({res['reason']})")
                     continue
                 entry = snap["twap"]
+                # Target a 1.70:1 reward/risk, not the mandate minimum 1.50:1:
+                # the vault re-checks the ratio against the TWAP it reads at
+                # execution time, and a TWAP that drifted up since this
+                # snapshot shrinks reward / grows risk. At exactly 1.50 the
+                # on-chain check reverts ("reward/risk") — the same float
+                # boundary trap as the 27 Nov replay. +20 bps of margin.
                 target, stop = suggest_levels(entry, res["score"],
                                               self.day_range_bps(pool, now),
                                               mandate["maxStopBps"],
-                                              mandate["minRewardRiskBps"])
+                                              mandate["minRewardRiskBps"] + 20)
                 conf = suggest_confidence(res["score"])
                 amount_in = mandate["maxNotional"]
                 ok, reasons = check_open(

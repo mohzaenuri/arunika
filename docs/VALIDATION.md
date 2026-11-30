@@ -91,11 +91,45 @@ Rolling/expanding windows + PBO on 26 trades over 30 days would put ~5 trades
 per window — no window could estimate anything. Same small-sample ground as §3
 (`NOT_EVALUABLE`). Revisit only with a materially longer history.
 
-## 5. Live testnet run — PENDING (blocked: user testnet keys + faucet claim)
+## 5. Live testnet run — DONE (first position opened 29 Nov 2026)
 
-Deploy vault + seed pool on HSK testnet, run the agent + UI, execute a real test swap.
-See README quickstart. Needs `agent/.env` (OWNER_PRIVATE_KEY + AGENT_PRIVATE_KEY,
-testnet only) and test HSK from https://faucet.hskchain.net/faucet.
+Deployed vault v2 + seeded pool on HSK testnet, agent running + UI on 127.0.0.1:8787.
+Vault v2 `0xDA7E2d1e58EE43e3c24Db1794C35fFD761B5EC40`, pool
+`0xBA072AD6A23316783BB4d27970d711cff674C2EE` (WETH/USDT, fee 3000), 100 test USDT
+deposited. **29 Nov 14:00:57 WIB: first live position OPENED** — LONG WETH $20,
+entry (TWAP) $1,614.59, target $1,669.48, stop $1,582.29, score 65.0,
+tx `5613310a68a0091127…`; verified on-chain (`positionCount` 1, 0.01234 WETH,
+NAV $99.93). Position closes on target / stop / expiry (≤12 h) — settlement
+verification pending at time of writing.
+
+### Chain facts found during the live run (all verified, not assumed)
+
+1. **HSK testnet SwapRouter02 is broken — do not use it.** Verified build is
+   modified: `exactInputSingle` takes 7 fields (no `amountOutMinimum`,
+   selector `0x04e45aaf`, not the standard `0x414bf389`); the standard
+   selectors are absent from the dispatcher bytecode. A 7-field swap reverts
+   on-chain (tx `0x5c0d4b5c…`, status 0). The vault was rewritten to swap
+   **directly into the pool** (`IUniswapV3Pool.swap` + `uniswapV3SwapCallback`);
+   a direct swap works (SwapProbe `0xEe93D26329Cd772603675B132E8A0bEed5DAd77F`,
+   1 USDT→WETH, status 1). The pool itself is a standard V3 pool (init code
+   hash `0xe34f…` reproduces its address).
+2. **`observe(uint32[])` selector was wrong in the agent** — `prices.py` used
+   `0x88317357`; the real selector is `0x883bdbfd` (keccak + pool dispatcher).
+   Every `observe` call reverted with no data on EVERY HSK testnet pool, which
+   looked like a broken oracle. It was a one-line selector bug. Fixed 29 Nov;
+   TWAP now reads (spot $1,700.08, TWAP $1,700.08 on the seeded pool).
+3. **Reward/risk at exactly 1.50:1 reverts on-chain when the TWAP drifts.**
+   The agent computed levels from a TWAP snapshot; the vault re-checks the
+   ratio against the TWAP it reads at execution time, and a rising TWAP (the
+   pool was converging after a price move) pushed the ratio below 150.
+   Fix: the agent targets 1.70:1 (mandate minimum + 20 bps) — the vault stays
+   strict at ≥1.50:1. Same float-boundary family as §1 bug 2, but on-chain.
+4. **The seeded pool is thin** — selling 1.5 WETH moved the price −11%
+   ($1,700 → $1,508); buying it back cost ~1,050 test USDT. Price was
+   repositioned to ~$1,615 (TWAP premium ≈ −2% vs CoinGecko fair ~$1,649,
+   inside the 3% guard) so the agent could open under its own rules.
+   The repositioning is a demo-setup action on testnet tokens, disclosed here,
+   not a strategy result.
 
 ### UI smoke test — DONE 27 Nov 2026 (no chain needed)
 

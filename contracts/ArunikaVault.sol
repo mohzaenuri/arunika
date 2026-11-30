@@ -11,6 +11,9 @@ pragma solidity ^0.8.20;
 //
 // Design notes (all verified against HSK Chain mainnet/testnet, 27 Nov 2026):
 // - HSKSwap is Uniswap V3 (factory 0x972cA9.. on mainnet, 0x2dC2c21D.. on testnet).
+// - The vault swaps DIRECTLY against the pool (no router): HSK's deployed
+//   SwapRouter02 is a modified build whose swaps all revert on-chain
+//   (verified 29 Nov 2026, testnet). See _swapExactInput.
 // - Chainlink feeds on HSK are read-whitelisted: contracts cannot read them. The
 //   agent checks Chainlink off-chain as a seatbelt; the vault settles only on the
 //   pool's own 5-minute TWAP + live price.
@@ -22,7 +25,6 @@ pragma solidity ^0.8.20;
 
 import {TickMath} from "./libraries/TickMath.sol";
 import {FullMath} from "./libraries/FullMath.sol";
-import {ISwapRouter} from "./interfaces/ISwapRouter.sol";
 import {IUniswapV3Pool} from "./interfaces/IUniswapV3Pool.sol";
 import {IERC20} from "./interfaces/IERC20.sol";
 
@@ -32,7 +34,6 @@ contract ArunikaVault {
     address public agent;
 
     // ---- External contracts ----
-    ISwapRouter public immutable router;
     IERC20 public immutable quote; // USDT (6 dp) on mainnet, test USDT on testnet
 
     // ---- Mandate ----
@@ -106,9 +107,8 @@ contract ArunikaVault {
     modifier onlyAgent() { require(msg.sender == agent, "not agent"); _; }
     modifier nonReentrant() { require(!locked, "reentrancy"); locked = true; _; locked = false; }
 
-    constructor(address _router, address _quote, address _agent, Mandate memory _mandate) {
+    constructor(address _quote, address _agent, Mandate memory _mandate) {
         owner = msg.sender;
-        router = ISwapRouter(_router);
         quote = IERC20(_quote);
         agent = _agent;
         mandate = _mandate;
@@ -165,6 +165,41 @@ contract ArunikaVault {
         _close(id, Status.REVOKED);
     }
 
+    // ---- Direct pool swaps (no router) ----
+    // HSK's deployed SwapRouter02 is a modified build: its exactInputSingle
+    // takes a 7-field struct (no amountOutMinimum, selector 0x04e45aaf) and
+    // every swap through it reverts on-chain (verified 29 Nov 2026, testnet:
+    // both the standard 8-field and the 7-field call revert). The vault
+    // therefore swaps directly against the pool and pays the input token
+    // itself in uniswapV3SwapCallback. The pool only calls the callback on
+    // msg.sender of swap(), i.e. this vault during its own _swapExactInput;
+    // the callback additionally requires the caller to be a registered pool.
+    function uniswapV3SwapCallback(int256 amount0Delta, int256 amount1Delta, bytes calldata data) external {
+        require(pools[msg.sender].allowed, "not pool");
+        address tokenIn = abi.decode(data, (address));
+        uint256 amountToPay = amount0Delta > 0 ? uint256(amount0Delta) : uint256(amount1Delta);
+        require(IERC20(tokenIn).transfer(msg.sender, amountToPay), "callback pay failed");
+    }
+
+    /// @notice Exact-input swap against a registered pool, paid from this
+    /// vault's balance in the callback. A limit of 0 means "no limit" and is
+    /// translated to the nearest extreme tick price (the pool rejects 0).
+    /// Slippage is enforced by the caller via amountOutMinimum checks.
+    function _swapExactInput(address pool, address tokenIn, address tokenOut, uint256 amountIn, uint160 sqrtPriceLimitX96)
+        internal returns (uint256 amountOut)
+    {
+        bool zeroForOne = tokenIn < tokenOut;
+        if (sqrtPriceLimitX96 == 0) {
+            sqrtPriceLimitX96 = zeroForOne
+                ? TickMath.MIN_SQRT_RATIO + 1
+                : TickMath.MAX_SQRT_RATIO - 1;
+        }
+        (int256 amount0Delta, int256 amount1Delta) = IUniswapV3Pool(pool).swap(
+            address(this), zeroForOne, int256(amountIn), sqrtPriceLimitX96, abi.encode(tokenIn)
+        );
+        amountOut = uint256(zeroForOne ? -amount1Delta : -amount0Delta);
+    }
+
     // ---- Agent functions ----
 
     /// @notice Open a LONG position. Every mandate clause is checked here, in the
@@ -211,19 +246,9 @@ contract ArunikaVault {
         uint256 riskGross = risk + twapX18 * feeBps / 10000;
         require(confidenceBps * rewardNet > (10000 - confidenceBps) * riskGross, "negative expectancy");
 
-        // Execute the swap: quote -> base.
-        require(quote.approve(address(router), amountIn), "approve failed");
-        ISwapRouter.ExactInputSingleParams memory params = ISwapRouter.ExactInputSingleParams({
-            tokenIn: address(quote),
-            tokenOut: info.base,
-            fee: info.fee,
-            recipient: address(this),
-            deadline: block.timestamp + 300,
-            amountIn: amountIn,
-            amountOutMinimum: amountOutMinimum,
-            sqrtPriceLimitX96: 0
-        });
-        uint256 baseOut = router.exactInputSingle(params);
+        // Execute the swap: quote -> base, directly against the pool.
+        uint256 baseOut = _swapExactInput(pool, address(quote), info.base, amountIn, 0);
+        require(baseOut >= amountOutMinimum, "slippage");
         require(baseOut > 0, "zero output");
 
         id = positions.length;
@@ -313,18 +338,8 @@ contract ArunikaVault {
             1e18
         );
         uint256 minOut = expectedOut * (10000 - mandate.exitSlippageBps) / 10000;
-        require(IERC20(p.base).approve(address(router), p.baseAmount), "approve failed");
-        ISwapRouter.ExactInputSingleParams memory params = ISwapRouter.ExactInputSingleParams({
-            tokenIn: p.base,
-            tokenOut: address(quote),
-            fee: info.fee,
-            recipient: address(this),
-            deadline: block.timestamp + 300,
-            amountIn: p.baseAmount,
-            amountOutMinimum: minOut,
-            sqrtPriceLimitX96: 0
-        });
-        uint256 quoteOut = router.exactInputSingle(params);
+        uint256 quoteOut = _swapExactInput(p.pool, p.base, address(quote), p.baseAmount, 0);
+        require(quoteOut >= minOut, "slippage");
 
         int256 pnl = int256(quoteOut) - int256(p.notional);
         p.status = status;

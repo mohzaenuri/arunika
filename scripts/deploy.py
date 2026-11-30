@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--network", default="testnet", choices=["testnet"])
     ap.add_argument("--fund", type=float, default=100.0, help="test USDT to deposit")
     ap.add_argument("--agent", default="", help="agent address (default: from AGENT_PRIVATE_KEY)")
+    ap.add_argument("--vault", default="", help="reuse an already-deployed vault address (skip deployment)")
     args = ap.parse_args()
 
     from web3 import Web3
@@ -59,7 +60,8 @@ def main():
         print("WARN: no agent key configured; agent = owner (set AGENT_PRIVATE_KEY for separation)")
 
     net = C.NETWORKS[args.network]
-    w3 = Web3(Web3.HTTPProvider(net["rpc"], request_kwargs={"headers": {"User-Agent":
+    w3 = Web3(Web3.HTTPProvider(net["rpc"], request_kwargs={"headers": {"Content-Type": "application/json",
+        "User-Agent":
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"}}))
     assert w3.eth.chain_id == net["chain_id"], f"wrong chain: {w3.eth.chain_id}"
     print(f"chain {w3.eth.chain_id} OK, owner {owner.address}, balance "
@@ -93,17 +95,21 @@ def main():
         h = w3.eth.send_raw_transaction(signed.raw_transaction)
         return w3.eth.wait_for_transaction_receipt(h, timeout=180)
 
-    print("deploying ArunikaVault...")
-    receipt = send(vault.constructor(net["router"], quote, agent_addr, mandate).transact)
-    vault_addr = receipt.contractAddress
-    print(f"vault deployed: {vault_addr} (tx {receipt.transactionHash.hex()})")
+    if args.vault:
+        vault_addr = Web3.to_checksum_address(args.vault)
+        print(f"reusing vault: {vault_addr}")
+    else:
+        print("deploying ArunikaVault...")
+        receipt = send(vault.constructor(quote, agent_addr, mandate))
+        vault_addr = receipt.contractAddress
+        print(f"vault deployed: {vault_addr} (tx {receipt.transactionHash.hex()})")
     v = w3.eth.contract(address=vault_addr, abi=artifact["abi"])
 
     print("registering demo pool...")
     base = tp["tokens"][tp["base"]]
     r = send(v.functions.registerPool(
         tp["pool"], base, tp["fee"],
-        C.TOKENS[tp["base"]]["decimals"], C.TOKENS[tp["quote"]]["decimals"]).transact)
+        C.TOKENS[tp["base"]]["decimals"], C.TOKENS[tp["quote"]]["decimals"]))
     print(f"pool registered (tx {r.transactionHash.hex()})")
 
     fund_raw = int(args.fund * 1e6)
@@ -117,13 +123,13 @@ def main():
         if bal < fund_raw:
             raise SystemExit(f"not enough test USDT (need {args.fund}, have {bal/1e6:.2f})")
         print(f"approving + depositing {args.fund} test USDT...")
-        send(token.functions.approve(vault_addr, fund_raw).transact)
-        r = send(v.functions.deposit(fund_raw).transact)
+        send(token.functions.approve(vault_addr, fund_raw))
+        r = send(v.functions.deposit(fund_raw))
         print(f"deposited (tx {r.transactionHash.hex()})")
 
     os.makedirs(os.path.join(ROOT, "deployments"), exist_ok=True)
     record = {"network": args.network, "chain_id": net["chain_id"], "vault": vault_addr,
-              "owner": owner.address, "agent": agent_addr, "router": net["router"],
+              "owner": owner.address, "agent": agent_addr,
               "quote": quote, "pool": tp, "mandate": m}
     with open(os.path.join(ROOT, "deployments", "testnet.json"), "w") as f:
         json.dump(record, f, indent=2)

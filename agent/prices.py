@@ -15,7 +15,10 @@ from .rpc import BROWSER_UA, RpcError
 
 # Function selectors (Uniswap V3 pool)
 SEL_SLOT0 = "0x3850c7bd"
-SEL_OBSERVE = "0x88317357"   # observe(uint32[])
+SEL_OBSERVE = "0x883bdbfd"   # observe(uint32[]) — was "0x88317357" (wrong
+# selector: every observe call hit a missing function and reverted with no
+# data, so TWAP always failed on every pool. Fixed 29 Nov 2026 after
+# verifying against the pool's own dispatcher + keccak.
 SEL_LIQUIDITY = "0x1a686502"
 SEL_TOKEN0 = "0x0dfe1681"
 SEL_TOKEN1 = "0xd21220a7"
@@ -27,11 +30,15 @@ def _u256(n: int) -> str:
 
 
 def _encode_observe(seconds_agos) -> str:
-    # observe(uint32[]): offset + length + values
+    # observe(uint32[]): offset + length + values.
+    # NOTE (29 Nov 2026): SEL_OBSERVE already carries the "0x" prefix — do
+    # NOT prepend another one. "0x0x..." makes the RPC reject the call with
+    # -32602 Invalid params, so TWAP always failed and the agent passed
+    # every cycle ("missing twap/spot/fair value").
     data = SEL_OBSERVE + _u256(0x20) + _u256(len(seconds_agos))
     for s in seconds_agos:
         data += _u256(s)
-    return "0x" + data
+    return data
 
 
 def _decode_int56_array(raw: str):

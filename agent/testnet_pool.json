@@ -1,0 +1,14 @@
+{
+  "pool": "0xBA072AD6A23316783BB4d27970d711cff674C2EE",
+  "base": "WETH",
+  "quote": "USDT",
+  "fee": 3000,
+  "price": 1700.0,
+  "seeder": "0x2a63C4f9F8402E6186452AB6D813fD1a3D28Db81",
+  "tokens": {
+    "USDT": "0xfa6aC5aF63f15c843DaaFFf792966C4E24717594",
+    "WETH": "0x0048bA9d98A3A0E03d492929E137E172fc106B90"
+  },
+  "tickLower": -203160,
+  "tickUpper": -200760
+}

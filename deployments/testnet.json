@@ -1,0 +1,33 @@
+{
+  "network": "testnet",
+  "chain_id": 133,
+  "vault": "0xDA7E2d1e58EE43e3c24Db1794C35fFD761B5EC40",
+  "owner": "0x0C00444A6fB1D73037699b93062347AF6C4E96a1",
+  "agent": "0x243Dfa8632ffa5289665a0660A60300F957f7188",
+  "quote": "0xfa6aC5aF63f15c843DaaFFf792966C4E24717594",
+  "pool": {
+    "pool": "0xBA072AD6A23316783BB4d27970d711cff674C2EE",
+    "base": "WETH",
+    "quote": "USDT",
+    "fee": 3000,
+    "price": 1700.0,
+    "seeder": "0x2a63C4f9F8402E6186452AB6D813fD1a3D28Db81",
+    "tokens": {
+      "USDT": "0xfa6aC5aF63f15c843DaaFFf792966C4E24717594",
+      "WETH": "0x0048bA9d98A3A0E03d492929E137E172fc106B90"
+    },
+    "tickLower": -203160,
+    "tickUpper": -200760
+  },
+  "mandate": {
+    "maxNotional": 20000000,
+    "maxDailyLoss": 10000000,
+    "maxDrawdownBps": 1000,
+    "maxStopBps": 1200,
+    "minRewardRiskBps": 150,
+    "cooldownSeconds": 300,
+    "maxHorizonSeconds": 43200,
+    "maxSpotDevBps": 100,
+    "exitSlippageBps": 120
+  }
+}
